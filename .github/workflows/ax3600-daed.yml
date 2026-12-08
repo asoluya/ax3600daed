@@ -105,18 +105,18 @@ jobs:
         "${GITHUB_WORKSPACE}/${{ env.DIY_P2_SH }}"
         make defconfig
 
-    - name: 锁定 dae / daed / luci-app-daede 来源为 kenzok8/openwrt-daede
+    - name: 锁定 dae 来源为 kenzok8/openwrt-daede
       working-directory: ./openwrt
       run: |
         # dae / daed / luci-app-daede 统一使用 kenzok8/openwrt-daede 仓库（daede feed）。
         # 官方 packages 里的 daed 版本较旧，不认识新版 luci-app-daede 写入的 check_dns_tcp 等键。
         # daede feed 根目录自带 ci/，Makefile 依赖的 ../ci/patches 开箱可用，无需额外补丁步骤。
-        for pkg in dae daed luci-app-daede; do
+        for pkg in dae; do
           [ -f "feeds/daede/${pkg}/Makefile" ] || { echo "daede 中缺少 ${pkg}"; exit 1; }
           rm -rf "package/feeds/"*"/${pkg}"
         done
-        ./scripts/feeds install -p daede -f dae daed luci-app-daede
-        for pkg in dae daed luci-app-daede; do
+        ./scripts/feeds install -p daede -f dae
+        for pkg in dae; do
           target=$(readlink -f "package/feeds/daede/${pkg}")
           echo "${pkg} -> ${target}"
           case "$target" in */feeds/daede/${pkg}) ;; *) echo "${pkg} 来源不对"; exit 1;; esac
@@ -130,12 +130,13 @@ jobs:
         grep -q '^CONFIG_USE_LLVM_HOST=y' .config || { echo "未启用主机 LLVM"; grep BPF_TOOLCHAIN .config; exit 1; }
         clang --version | head -1
 
-    - name: 检查 daed 已选中、代理插件已剔除
+    - name: 检查 dae 已选中、代理插件已剔除
       working-directory: ./openwrt
       run: |
-        for p in dae daed luci-app-daede; do
+        for p in dae; do
           grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "缺少 $p"; exit 1; }
         done
+        grep -q '^CONFIG_PACKAGE_daed=y' .config && { echo "daed should not be selected"; exit 1; }
         BAD=$(grep -E '^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|nikki|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|mihomo|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
         if [ -n "$BAD" ]; then echo "仍有代理插件被选中："; echo "$BAD"; exit 1; fi
         NAS=$(grep -E '^CONFIG_PACKAGE_(luci-app-(samba4|ksmbd|diskman|mini-diskmanager|partexp|hd-idle|aria2|transmission|qbittorrent|alist|openlist|ddnsto|linkease|quickstart|istorex|nfs|vsftpd|unishare|minidlna|dockerman|filebrowser)|samba4-server|ksmbd-server|kmod-fs-ksmbd|nfs-kernel-server|kmod-fuse)=y' .config || true)
@@ -292,7 +293,7 @@ jobs:
       if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true'
       run: |
         touch release.txt
-        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 dae + daed + luci-app-daede，已剔除 PassWall/SSR+/OpenClash/Clashoo 等代理插件及 NAS/磁盘管理组件" >> release.txt
+        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 dae + honk + luci-app-honk，已剔除 PassWall/SSR+/OpenClash/Clashoo 等代理插件及 NAS/磁盘管理组件" >> release.txt
         echo "当前配置: ${{ matrix.config }}" >> release.txt
         echo "📥 固件下载" >> release.txt
 
