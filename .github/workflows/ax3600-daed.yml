@@ -183,21 +183,21 @@ jobs:
         EOF
         chmod 0755 files/etc/uci-defaults/zz-generate-wifi-config
 
-            - name: sysupgrade 保留 honk 状态库（面板密码）
-                  working-directory: ./openwrt
-                        run: |
-                                # honk 的管理员账号（面板密码）存在核心状态库 /etc/honk/state/honk.db，
-                                        # 该文件不在 honk 包的 conffiles 里，sysupgrade 默认不保留，升级后要重设密码。
-                                                # 覆盖层放一份 /etc/sysupgrade.conf 把整个 state 目录纳入保留清单。
-                                                        mkdir -p files/etc
-                                                                cat > files/etc/sysupgrade.conf <<'EOF'
-                                                                        ## This file contains files and directories that should
-                                                                                ## be preserved during an upgrade.
+    - name: sysupgrade 保留 honk 状态库（面板密码）
+      working-directory: ./openwrt
+      run: |
+        # honk 的管理员账号（面板密码）存在核心状态库 /etc/honk/state/honk.db，
+        # 该文件不在 honk 包的 conffiles 里，sysupgrade 默认不保留，升级后要重设密码。
+        # 覆盖层放一份 /etc/sysupgrade.conf 把整个 state 目录纳入保留清单。
+        mkdir -p files/etc
+        cat > files/etc/sysupgrade.conf <<'EOF'
+        ## This file contains files and directories that should
+        ## be preserved during an upgrade.
 
-                                                                                        # honk core state database (panel admin account / password record)
-                                                                                                /etc/honk/state/
-                                                                                                        EOF
-                                                                                                                chmod 0644 files/etc/sysupgrade.conf
+        # honk core state database (panel admin account / password record)
+        /etc/honk/state/
+        EOF
+        chmod 0644 files/etc/sysupgrade.conf
 
     - name: 仅输出完整配置
       if: env.BUILD_CONFIG_ONLY == 'true'
