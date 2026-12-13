@@ -41,6 +41,11 @@ luci-app-natmapt
 #https://github.com/sirpdboy/luci-app-timecontrol.git \
 #timecontrol
 
+# Nikki（mihomo 透明代理，官方源 nikkinikki-org/OpenWrt-nikki）
+git clone -b main --depth 1 \
+https://github.com/nikkinikki-org/OpenWrt-nikki.git \
+nikki
+
 # Momo
 #git clone -b main --depth 1 \
 #https://github.com/nikkinikki-org/OpenWrt-momo.git \

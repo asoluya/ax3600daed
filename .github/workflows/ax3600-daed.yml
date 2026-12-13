@@ -124,20 +124,38 @@ jobs:
         done
         make defconfig
 
+    - name: 锁定 Nikki 来源为官方 OpenWrt-nikki
+      working-directory: ./openwrt
+      run: |
+        # nikki / luci-app-nikki / mihomo-* 只用 package/myapp/nikki（官方仓库）。
+        # 删掉 kenzo / small 等 feed 里的同名包和 small 的 mihomo，避免 +mihomo 解析到别的核心。
+        for pkg in nikki luci-app-nikki mihomo mihomo-meta mihomo-alpha; do
+          for e in package/feeds/*/"$pkg"; do
+            [ -e "$e" ] || [ -L "$e" ] || continue
+            echo "删除 feed 入口: $e"; rm -rf "$e"
+          done
+        done
+        for f in nikki luci-app-nikki mihomo-meta; do
+          [ -f "package/myapp/nikki/$f/Makefile" ] || { echo "缺少 $f"; exit 1; }
+        done
+        grep -m1 PKG_VERSION package/myapp/nikki/nikki/Makefile package/myapp/nikki/mihomo-meta/Makefile
+        rm -rf tmp
+        make defconfig
+
     - name: 检查 BPF 工具链为主机 clang
       working-directory: ./openwrt
       run: |
         grep -q '^CONFIG_USE_LLVM_HOST=y' .config || { echo "未启用主机 LLVM"; grep BPF_TOOLCHAIN .config; exit 1; }
         clang --version | head -1
 
-    - name: 检查 dae 已选中、代理插件已剔除
+    - name: 检查 dae / Nikki 已选中、其他代理插件已剔除
       working-directory: ./openwrt
       run: |
-        for p in dae; do
+        for p in dae honk luci-app-honk nikki luci-app-nikki mihomo-meta; do
           grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "缺少 $p"; exit 1; }
         done
         grep -q '^CONFIG_PACKAGE_daed=y' .config && { echo "daed should not be selected"; exit 1; }
-        BAD=$(grep -E '^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|nikki|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|mihomo|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
+        BAD=$(grep -E '^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|mihomo-alpha|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
         if [ -n "$BAD" ]; then echo "仍有代理插件被选中："; echo "$BAD"; exit 1; fi
         NAS=$(grep -E '^CONFIG_PACKAGE_(luci-app-(samba4|ksmbd|diskman|mini-diskmanager|partexp|hd-idle|aria2|transmission|qbittorrent|alist|openlist|ddnsto|linkease|quickstart|istorex|nfs|vsftpd|unishare|minidlna|dockerman|filebrowser)|samba4-server|ksmbd-server|kmod-fs-ksmbd|nfs-kernel-server|kmod-fuse)=y' .config || true)
         if [ -n "$NAS" ]; then echo "仍有 NAS/存储插件被选中："; echo "$NAS"; exit 1; fi
@@ -309,7 +327,7 @@ jobs:
       if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true'
       run: |
         touch release.txt
-        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 dae + honk + luci-app-honk，已剔除 PassWall/SSR+/OpenClash/Clashoo 等代理插件及 NAS/磁盘管理组件" >> release.txt
+        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 dae + honk + luci-app-honk + Nikki(mihomo，默认关闭)，已剔除 PassWall/SSR+/OpenClash/Clashoo 等代理插件及 NAS/磁盘管理组件" >> release.txt
         echo "当前配置: ${{ matrix.config }}" >> release.txt
         echo "📥 固件下载" >> release.txt
 
