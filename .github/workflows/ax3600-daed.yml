@@ -1,4 +1,4 @@
-name: AX3600_daed-only-libwrt
+name: AX3600_nikki-libwrt
 
 permissions: write-all
 
@@ -96,32 +96,13 @@ jobs:
     - name: 加载config 执行DIY_P2_SH defconfig
       run: |
         [ -e "${{ env.CONFIG_BUILD }}" ] && mv "${{ env.CONFIG_BUILD }}" openwrt/.config
-        # dae 需要 BPF 工具链：LibWrt 下 BUILD_LLVM 未生效（clang=/invalid），改用主机 clang。
+        # BPF 工具链：LibWrt 下 BUILD_LLVM 未生效（clang=/invalid），改用主机 clang。
         sed -i '/^CONFIG_BPF_TOOLCHAIN_BUILD_LLVM=y/d' openwrt/.config
         echo 'CONFIG_BPF_TOOLCHAIN_HOST=y' >> openwrt/.config
         echo '# CONFIG_BPF_TOOLCHAIN_BUILD_LLVM is not set' >> openwrt/.config
         chmod +x "${GITHUB_WORKSPACE}/${{ env.DIY_P2_SH }}"
         cd openwrt
         "${GITHUB_WORKSPACE}/${{ env.DIY_P2_SH }}"
-        make defconfig
-
-    - name: 锁定 dae / daed / luci-app-daede 来源为 kenzok8/openwrt-daede
-      working-directory: ./openwrt
-      run: |
-        # dae / daed / luci-app-daede 统一使用 kenzok8/openwrt-daede 仓库（daede feed）。
-        # 官方 packages 里的 daed 版本较旧，不认识新版 luci-app-daede 写入的 check_dns_tcp 等键。
-        # daede feed 根目录自带 ci/，Makefile 依赖的 ../ci/patches 开箱可用，无需额外补丁步骤。
-        for pkg in dae daed luci-app-daede; do
-          [ -f "feeds/daede/${pkg}/Makefile" ] || { echo "daede 中缺少 ${pkg}"; exit 1; }
-          rm -rf "package/feeds/"*"/${pkg}"
-        done
-        ./scripts/feeds install -p daede -f dae daed luci-app-daede
-        for pkg in dae daed luci-app-daede; do
-          target=$(readlink -f "package/feeds/daede/${pkg}")
-          echo "${pkg} -> ${target}"
-          case "$target" in */feeds/daede/${pkg}) ;; *) echo "${pkg} 来源不对"; exit 1;; esac
-          grep -m1 PKG_VERSION "feeds/daede/${pkg}/Makefile"
-        done
         make defconfig
 
     - name: 锁定 nikki 来源为官方 nikkinikki-org/OpenWrt-nikki
@@ -149,13 +130,13 @@ jobs:
         grep -q '^CONFIG_USE_LLVM_HOST=y' .config || { echo "未启用主机 LLVM"; grep BPF_TOOLCHAIN .config; exit 1; }
         clang --version | head -1
 
-    - name: 检查 daed/nikki 已选中、其他代理插件已剔除
+    - name: 检查 nikki 已选中、honk/daed 已剔除、其他代理插件已剔除
       working-directory: ./openwrt
       run: |
-        for p in dae daed luci-app-daede nikki luci-app-nikki luci-i18n-nikki-zh-cn mihomo-meta yq; do
+        for p in nikki luci-app-nikki luci-i18n-nikki-zh-cn mihomo-meta yq; do
           grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "缺少 $p"; exit 1; }
         done
-        BAD=$(grep -E '^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
+        BAD=$(grep -E '^CONFIG_PACKAGE_(honk|luci-app-honk|dae|daed|luci-app-daede|doona|luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
         if [ -n "$BAD" ]; then echo "仍有代理插件被选中："; echo "$BAD"; exit 1; fi
         NAS=$(grep -E '^CONFIG_PACKAGE_(luci-app-(samba4|ksmbd|diskman|mini-diskmanager|partexp|hd-idle|aria2|transmission|qbittorrent|alist|openlist|ddnsto|linkease|quickstart|istorex|nfs|vsftpd|unishare|minidlna|dockerman|filebrowser)|samba4-server|ksmbd-server|kmod-fs-ksmbd|nfs-kernel-server|kmod-fuse)=y' .config || true)
         if [ -n "$NAS" ]; then echo "仍有 NAS/存储插件被选中："; echo "$NAS"; exit 1; fi
@@ -311,7 +292,7 @@ jobs:
       if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true'
       run: |
         touch release.txt
-        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 dae + daed + luci-app-daede + nikki（mihomo，只装不默认自启，honk 仍默认核心），已剔除 PassWall/SSR+/OpenClash/Clashoo 等其他代理插件及 NAS/磁盘管理组件" >> release.txt
+        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 nikki（mihomo，默认核心自启），已剔除 honk/daed/PassWall/SSR+/OpenClash/Clashoo 等其他代理插件及 NAS/磁盘管理组件" >> release.txt
         echo "当前配置: ${{ matrix.config }}" >> release.txt
         echo "📥 固件下载" >> release.txt
 
