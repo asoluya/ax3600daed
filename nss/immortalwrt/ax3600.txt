@@ -2,7 +2,7 @@
 # ImmortalWrt 配置文件
 # 平台：Qualcomm NSS
 # 内核：Linux 6.x
-# 设备：Xiaomi AX3600（无 USB，dae + daed，已剔除其他代理插件和 NAS 组件）
+# 设备：Xiaomi AX3600（无 USB，nikki/mihomo 默认核心，已剔除 honk/daed 及其他代理插件和 NAS 组件）
 #
 
 # ==================== 目标平台 ====================
@@ -13,7 +13,7 @@ CONFIG_TARGET_qualcommax_ipq807x=y
 CONFIG_TARGET_MULTI_PROFILE=y
 CONFIG_TARGET_PER_DEVICE_ROOTFS=y
 
-# ==================== daed 内核 ====================
+# ==================== 内核 ====================
 # CONFIG_PACKAGE_luci-app-router-tool is not set
 CONFIG_DEVEL=y
 # CONFIG_KERNEL_DEBUG_INFO_REDUCED is not set
@@ -741,7 +741,6 @@ CONFIG_PACKAGE_luci-mod-system=y
 
 CONFIG_PACKAGE_luci-app-autoreboot=y
 CONFIG_PACKAGE_luci-app-cpufreq=y
-CONFIG_PACKAGE_luci-app-daede_daed=y
 CONFIG_PACKAGE_luci-app-firewall=y
 CONFIG_PACKAGE_luci-app-fullconenat-sonic=y
 CONFIG_PACKAGE_luci-app-natmapt=y
@@ -769,18 +768,7 @@ CONFIG_PACKAGE_luci-app-ttyd=y
 CONFIG_PACKAGE_luci-app-upnp=y
 
 
-# 集成daede后端内核仅一个常用
-CONFIG_PACKAGE_dae=y
-CONFIG_PACKAGE_daed=y
-# daed可用分流包（openwrt-daede 依赖 v2ray-geoip / v2ray-geosite）
-CONFIG_PACKAGE_v2ray-geoip=y
-CONFIG_PACKAGE_v2ray-geosite=y
 
-CONFIG_PACKAGE_luci-app-daede=y
-# Honk（kenzok8/openwrt-honk，与 dae 并存试用；内核 BTF 已在上方开启；
-# 默认不自启见 diy-part3 14.5，依赖的 kmod 由 DEPENDS 自动带入）
-CONFIG_PACKAGE_honk=y
-CONFIG_PACKAGE_luci-app-honk=y
 
 # ==================== LuCI 插件 / =n ====================
 

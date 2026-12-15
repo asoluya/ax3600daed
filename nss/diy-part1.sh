@@ -119,13 +119,7 @@ echo "添加插件集合源"
 echo 'src-git kenzo https://github.com/kenzok8/openwrt-packages.git' >> feeds.conf.default
 echo 'src-git small https://github.com/kenzok8/small.git' >> feeds.conf.default
 
-# dae / daed / luci-app-daede 专用源（kenzok8/openwrt-daede）
-echo 'src-git daede https://github.com/kenzok8/openwrt-daede.git' >> feeds.conf.default
-
-# Honk 透明代理源（kenzok8/openwrt-honk，与 daede 并存试用，honk 分支专用）
-echo 'src-git honk https://github.com/kenzok8/openwrt-honk.git' >> feeds.conf.default
-
-# Nikki（mihomo 透明代理，官方 feed；只装不默认自启，honk 仍默认核心）
+# Nikki（mihomo 透明代理，官方 feed；默认核心，自启）
 echo 'src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main' >> feeds.conf.default
 # echo 'src-git small_package https://github.com/kenzok8/small-package.git' >> feeds.conf.default
 

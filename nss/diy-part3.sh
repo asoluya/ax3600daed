@@ -6,7 +6,6 @@
 # 来源优先级：
 #   1. package/myapp 独立第三方源码
 #   2. DIY1 添加的第三方集合源
-#   3. 完整daede内核依赖
 #
 
 set -e
@@ -834,29 +833,6 @@ echo "default_qdisc = fq, tcp_congestion_control = bbr"
 
 
 ###############################################################################
-# 14.2 dae / daed 强制使用 Go 1.27 构建
-# dae / daed 2026.11.21 的 go.mod 要求 go >= 1.27.0，而软件源默认 Go 为
-# 1.26（GO_DEFAULT_VERSION:=1.26），直接编译会报
-# "go.mod requires go >= 1.27.0 (running go 1.26.x)" 并导致整机构建失败
-# （run #5 即因此失败）。这里把两个包的构建依赖指定到 golang1.27/host。
-###############################################################################
-
-echo
-echo "========================================"
-echo "dae / daed 切换到 golang1.27 构建"
-echo "========================================"
-
-for mk in feeds/daede/dae/Makefile feeds/daede/daed/Makefile; do
-    if [ -f "$mk" ]; then
-        sed -i 's|golang/host|golang1.27/host|g' "$mk"
-        echo "$mk: $(grep -m1 'PKG_BUILD_DEPENDS' "$mk")"
-    else
-        echo "警告: 未找到 $mk，跳过"
-    fi
-done
-
-
-###############################################################################
 # 14.3 默认关闭防火墙流量卸载（软件 / 硬件）
 # OpenWrt 自带的 nftables 流量卸载会抢在 NSS ECM 之前处理流量，使 ECM
 # 无法加速（实测千兆下载 CPU 约 20%；关闭后接近 0）。通过 uci-defaults
@@ -907,58 +883,28 @@ echo "dl/go-mod-cache 已清理（编译时按 go.mod 重新下载）"
 
 
 ###############################################################################
-# 14.5 默认代理核心：Honk（daed 默认不自启）
-# 2026-11-28 起默认核心改为 Honk。Honk 与 daed 都是 TC eBPF 透明代理，
-# 同时运行会抢挂载点：首次启动用 uci-defaults 关掉 daed 自启，Honk 保持
-# 软件包默认自启。大鹅保留安装作备用，需要时先停 Honk 再到 LuCI 启动 daed。
+# 14.5 默认代理核心：Nikki（自启）
+# honk/daed 已移除，nikki（mihomo）为唯一默认核心，首次启动确保自启。
 ###############################################################################
 
 echo
 echo "========================================"
-echo "写入 uci-defaults：daed 默认不自启（默认核心 Honk）"
+echo "写入 uci-defaults：nikki 默认自启"
 echo "========================================"
 
 mkdir -p package/base-files/files/etc/uci-defaults
 
-cat > package/base-files/files/etc/uci-defaults/99-dae-manual-start <<'EOF'
+cat > package/base-files/files/etc/uci-defaults/99-nikki-autostart <<'EOF'
 #!/bin/sh
 
-/etc/init.d/daed disable 2>/dev/null
+/etc/init.d/nikki enable 2>/dev/null
 
 exit 0
 EOF
 
-chmod +x package/base-files/files/etc/uci-defaults/99-dae-manual-start
+chmod +x package/base-files/files/etc/uci-defaults/99-nikki-autostart
 
-echo "已生成 99-dae-manual-start"
-
-
-
-###############################################################################
-# 14.6 Nikki 默认不自启（与 honk 并存）
-# Nikki（mihomo）与 honk 都是透明代理，同时运行会抢流量。固件集成
-# nikki 全套但只装不跑：首次启动用 uci-defaults 关掉其自启，honk 仍
-# 为默认核心；试用 nikki 时先停 honk，再到 LuCI「服务 → Nikki」启动。
-###############################################################################
-
-echo
-echo "========================================"
-echo "写入 uci-defaults：nikki 默认不自启"
-echo "========================================"
-
-mkdir -p package/base-files/files/etc/uci-defaults
-
-cat > package/base-files/files/etc/uci-defaults/99-nikki-manual-start <<'EOF'
-#!/bin/sh
-
-/etc/init.d/nikki disable 2>/dev/null
-
-exit 0
-EOF
-
-chmod +x package/base-files/files/etc/uci-defaults/99-nikki-manual-start
-
-echo "已生成 99-nikki-manual-start"
+echo "已生成 99-nikki-autostart"
 
 ###############################################################################
 # 15. DIY2 完成
