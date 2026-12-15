@@ -105,18 +105,18 @@ jobs:
         "${GITHUB_WORKSPACE}/${{ env.DIY_P2_SH }}"
         make defconfig
 
-    - name: 锁定 dae 来源为 kenzok8/openwrt-daede
+    - name: 锁定 dae / daed / luci-app-daede 来源为 kenzok8/openwrt-daede
       working-directory: ./openwrt
       run: |
         # dae / daed / luci-app-daede 统一使用 kenzok8/openwrt-daede 仓库（daede feed）。
         # 官方 packages 里的 daed 版本较旧，不认识新版 luci-app-daede 写入的 check_dns_tcp 等键。
         # daede feed 根目录自带 ci/，Makefile 依赖的 ../ci/patches 开箱可用，无需额外补丁步骤。
-        for pkg in dae; do
+        for pkg in dae daed luci-app-daede; do
           [ -f "feeds/daede/${pkg}/Makefile" ] || { echo "daede 中缺少 ${pkg}"; exit 1; }
           rm -rf "package/feeds/"*"/${pkg}"
         done
-        ./scripts/feeds install -p daede -f dae
-        for pkg in dae; do
+        ./scripts/feeds install -p daede -f dae daed luci-app-daede
+        for pkg in dae daed luci-app-daede; do
           target=$(readlink -f "package/feeds/daede/${pkg}")
           echo "${pkg} -> ${target}"
           case "$target" in */feeds/daede/${pkg}) ;; *) echo "${pkg} 来源不对"; exit 1;; esac
@@ -124,22 +124,23 @@ jobs:
         done
         make defconfig
 
-    - name: 锁定 Nikki 来源为官方 OpenWrt-nikki
+    - name: 锁定 nikki 来源为官方 nikkinikki-org/OpenWrt-nikki
       working-directory: ./openwrt
       run: |
-        # nikki / luci-app-nikki / mihomo-* 只用 package/myapp/nikki（官方仓库）。
-        # 删掉 kenzo / small 等 feed 里的同名包和 small 的 mihomo，避免 +mihomo 解析到别的核心。
-        for pkg in nikki luci-app-nikki mihomo mihomo-meta mihomo-alpha; do
-          for e in package/feeds/*/"$pkg"; do
-            [ -e "$e" ] || [ -L "$e" ] || continue
-            echo "删除 feed 入口: $e"; rm -rf "$e"
-          done
+        # kenzo/small 里也有同名 nikki/mihomo 包，统一用官方 nikki feed，
+        # 避免 feeds install -a 抢到旧版。luci-i18n-nikki-zh-cn 由
+        # luci-app-nikki 的 po 生成，无独立目录，不在此列。
+        for pkg in nikki luci-app-nikki mihomo-meta; do
+          [ -f "feeds/nikki/${pkg}/Makefile" ] || { echo "nikki feed 中缺少 ${pkg}"; exit 1; }
+          rm -rf "package/feeds/"*"/${pkg}"
         done
-        for f in nikki luci-app-nikki mihomo-meta; do
-          [ -f "package/myapp/nikki/$f/Makefile" ] || { echo "缺少 $f"; exit 1; }
+        ./scripts/feeds install -p nikki -f nikki luci-app-nikki mihomo-meta
+        for pkg in nikki luci-app-nikki mihomo-meta; do
+          target=$(readlink -f "package/feeds/nikki/${pkg}")
+          echo "${pkg} -> ${target}"
+          case "$target" in */feeds/nikki/${pkg}) ;; *) echo "${pkg} 来源不对"; exit 1;; esac
+          grep -m1 PKG_VERSION "feeds/nikki/${pkg}/Makefile" || true
         done
-        grep -m1 PKG_VERSION package/myapp/nikki/nikki/Makefile package/myapp/nikki/mihomo-meta/Makefile
-        rm -rf tmp
         make defconfig
 
     - name: 检查 BPF 工具链为主机 clang
@@ -148,14 +149,13 @@ jobs:
         grep -q '^CONFIG_USE_LLVM_HOST=y' .config || { echo "未启用主机 LLVM"; grep BPF_TOOLCHAIN .config; exit 1; }
         clang --version | head -1
 
-    - name: 检查 dae / Nikki 已选中、其他代理插件已剔除
+    - name: 检查 daed/nikki 已选中、其他代理插件已剔除
       working-directory: ./openwrt
       run: |
-        for p in dae honk luci-app-honk nikki luci-app-nikki mihomo-meta; do
+        for p in dae daed luci-app-daede nikki luci-app-nikki luci-i18n-nikki-zh-cn mihomo-meta yq; do
           grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "缺少 $p"; exit 1; }
         done
-        grep -q '^CONFIG_PACKAGE_daed=y' .config && { echo "daed should not be selected"; exit 1; }
-        BAD=$(grep -E '^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|mihomo-alpha|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
+        BAD=$(grep -E '^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
         if [ -n "$BAD" ]; then echo "仍有代理插件被选中："; echo "$BAD"; exit 1; fi
         NAS=$(grep -E '^CONFIG_PACKAGE_(luci-app-(samba4|ksmbd|diskman|mini-diskmanager|partexp|hd-idle|aria2|transmission|qbittorrent|alist|openlist|ddnsto|linkease|quickstart|istorex|nfs|vsftpd|unishare|minidlna|dockerman|filebrowser)|samba4-server|ksmbd-server|kmod-fs-ksmbd|nfs-kernel-server|kmod-fuse)=y' .config || true)
         if [ -n "$NAS" ]; then echo "仍有 NAS/存储插件被选中："; echo "$NAS"; exit 1; fi
@@ -200,22 +200,6 @@ jobs:
         exit 1
         EOF
         chmod 0755 files/etc/uci-defaults/zz-generate-wifi-config
-
-    - name: sysupgrade 保留 honk 状态库（面板密码）
-      working-directory: ./openwrt
-      run: |
-        # honk 的管理员账号（面板密码）存在核心状态库 /etc/honk/state/honk.db，
-        # 该文件不在 honk 包的 conffiles 里，sysupgrade 默认不保留，升级后要重设密码。
-        # 覆盖层放一份 /etc/sysupgrade.conf 把整个 state 目录纳入保留清单。
-        mkdir -p files/etc
-        cat > files/etc/sysupgrade.conf <<'EOF'
-        ## This file contains files and directories that should
-        ## be preserved during an upgrade.
-
-        # honk core state database (panel admin account / password record)
-        /etc/honk/state/
-        EOF
-        chmod 0644 files/etc/sysupgrade.conf
 
     - name: 仅输出完整配置
       if: env.BUILD_CONFIG_ONLY == 'true'
@@ -327,7 +311,7 @@ jobs:
       if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true'
       run: |
         touch release.txt
-        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 dae + honk + luci-app-honk + Nikki(mihomo，默认关闭)，已剔除 PassWall/SSR+/OpenClash/Clashoo 等代理插件及 NAS/磁盘管理组件" >> release.txt
+        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 dae + daed + luci-app-daede + nikki（mihomo，只装不默认自启，honk 仍默认核心），已剔除 PassWall/SSR+/OpenClash/Clashoo 等其他代理插件及 NAS/磁盘管理组件" >> release.txt
         echo "当前配置: ${{ matrix.config }}" >> release.txt
         echo "📥 固件下载" >> release.txt
 
