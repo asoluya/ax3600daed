@@ -41,11 +41,6 @@ luci-app-natmapt
 #https://github.com/sirpdboy/luci-app-timecontrol.git \
 #timecontrol
 
-# Nikki（mihomo 透明代理，官方源 nikkinikki-org/OpenWrt-nikki）
-git clone -b main --depth 1 \
-https://github.com/nikkinikki-org/OpenWrt-nikki.git \
-nikki
-
 # Momo
 #git clone -b main --depth 1 \
 #https://github.com/nikkinikki-org/OpenWrt-momo.git \
@@ -129,6 +124,9 @@ echo 'src-git daede https://github.com/kenzok8/openwrt-daede.git' >> feeds.conf.
 
 # Honk 透明代理源（kenzok8/openwrt-honk，与 daede 并存试用，honk 分支专用）
 echo 'src-git honk https://github.com/kenzok8/openwrt-honk.git' >> feeds.conf.default
+
+# Nikki（mihomo 透明代理，官方 feed；只装不默认自启，honk 仍默认核心）
+echo 'src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main' >> feeds.conf.default
 # echo 'src-git small_package https://github.com/kenzok8/small-package.git' >> feeds.conf.default
 
 # Kiddin9

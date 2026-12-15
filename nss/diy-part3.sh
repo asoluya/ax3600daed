@@ -933,6 +933,33 @@ chmod +x package/base-files/files/etc/uci-defaults/99-dae-manual-start
 echo "已生成 99-dae-manual-start"
 
 
+
+###############################################################################
+# 14.6 Nikki 默认不自启（与 honk 并存）
+# Nikki（mihomo）与 honk 都是透明代理，同时运行会抢流量。固件集成
+# nikki 全套但只装不跑：首次启动用 uci-defaults 关掉其自启，honk 仍
+# 为默认核心；试用 nikki 时先停 honk，再到 LuCI「服务 → Nikki」启动。
+###############################################################################
+
+echo
+echo "========================================"
+echo "写入 uci-defaults：nikki 默认不自启"
+echo "========================================"
+
+mkdir -p package/base-files/files/etc/uci-defaults
+
+cat > package/base-files/files/etc/uci-defaults/99-nikki-manual-start <<'EOF'
+#!/bin/sh
+
+/etc/init.d/nikki disable 2>/dev/null
+
+exit 0
+EOF
+
+chmod +x package/base-files/files/etc/uci-defaults/99-nikki-manual-start
+
+echo "已生成 99-nikki-manual-start"
+
 ###############################################################################
 # 15. DIY2 完成
 ###############################################################################
