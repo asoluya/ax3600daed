@@ -1,4 +1,4 @@
-name: AX3600_nikki-libwrt
+name: AX3600_honk-libwrt
 
 permissions: write-all
 
@@ -10,7 +10,6 @@ on:
         required: true
         default: false
         type: boolean
-
 
 env:
   OPENWRT_NAME: Openwrt
@@ -32,14 +31,10 @@ jobs:
         config:
           - ax3600.txt
       fail-fast: false
-
     env:
-      # 修复：matrix 已包含 .txt，不再重复添加
       CONFIG_BUILD: nss/immortalwrt/${{ matrix.config }}
       BUILD_CONFIG_ONLY: ${{ github.event.inputs.BUILD_CONFIG_ONLY || 'false' }}
-
     runs-on: ubuntu-latest
-
     steps:
     - name: 释放Ubuntu磁盘空间
       uses: coder-xiaomo/free-disk-space@main
@@ -51,52 +46,37 @@ jobs:
         large-packages: true
         docker-images: true
         swap-storage: true
-
     - name: 加载项目文件
       uses: actions/checkout@main
-
     - name: 初始化编译环境
       env:
         DEBIAN_FRONTEND: noninteractive
       run: |
         sudo apt-get update
         sudo apt-get full-upgrade -y
-        sudo apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
-        bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext gcc-multilib \
-        g++-multilib git gnutls-dev gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev \
-        libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libpython3-dev \
-        libreadline-dev libssl-dev libtool libyaml-dev libz-dev lld llvm lrzsz mkisofs msmtp nano \
-        ninja-build p7zip p7zip-full patch pkgconf python3 python3-pip python3-ply python3-docutils \
-        python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo uglifyjs \
-        upx-ucl unzip vim wget xmlto xxd zlib1g-dev zstd
-
+        sudo apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext gcc-multilib g++-multilib git gnutls-dev gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev libtool libyaml-dev libz-dev lld llvm lrzsz mkisofs msmtp nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pip python3-ply python3-docutils python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev zstd
     - name: 设置当前的日期
       run: |
         sudo timedatectl set-timezone "$TZ"
         echo "date1=$(date +'%Y.%m.%d-%H.%M')" >> $GITHUB_ENV
         echo "date2=$(date +'%Y.%m.%d')" >> $GITHUB_ENV
         echo "date3=$(date "+%Y年%m月%d日")" >> $GITHUB_ENV
-
     - name: 下载固件源码
       run: |
         git clone ${{ env.REPO_URL }} -b ${{ env.REPO_BRANCH }} openwrt
-
     - name: 执行DIY_P1_SH
       run: |
         chmod +x "${GITHUB_WORKSPACE}/${{ env.DIY_P1_SH }}"
         cd openwrt
         "${GITHUB_WORKSPACE}/${{ env.DIY_P1_SH }}"
-
     - name: 更新feeds
       working-directory: ./openwrt
       run: |
         ./scripts/feeds update -a
         ./scripts/feeds install -a
-
     - name: 加载config 执行DIY_P2_SH defconfig
       run: |
         [ -e "${{ env.CONFIG_BUILD }}" ] && mv "${{ env.CONFIG_BUILD }}" openwrt/.config
-        # BPF 工具链：LibWrt 下 BUILD_LLVM 未生效（clang=/invalid），改用主机 clang。
         sed -i '/^CONFIG_BPF_TOOLCHAIN_BUILD_LLVM=y/d' openwrt/.config
         echo 'CONFIG_BPF_TOOLCHAIN_HOST=y' >> openwrt/.config
         echo '# CONFIG_BPF_TOOLCHAIN_BUILD_LLVM is not set' >> openwrt/.config
@@ -104,61 +84,44 @@ jobs:
         cd openwrt
         "${GITHUB_WORKSPACE}/${{ env.DIY_P2_SH }}"
         make defconfig
-
-    - name: 锁定 nikki 来源为官方 nikkinikki-org/OpenWrt-nikki
+    - name: 锁定 honk 来源为 kenzok8/openwrt-honk
       working-directory: ./openwrt
       run: |
-        # kenzo/small 里也有同名 nikki/mihomo 包，统一用官方 nikki feed，
-        # 避免 feeds install -a 抢到旧版。luci-i18n-nikki-zh-cn 由
-        # luci-app-nikki 的 po 生成，无独立目录，不在此列。
-        for pkg in nikki luci-app-nikki mihomo-meta; do
-          [ -f "feeds/nikki/${pkg}/Makefile" ] || { echo "nikki feed 中缺少 ${pkg}"; exit 1; }
+        for pkg in honk luci-app-honk; do
+          [ -f "feeds/honk/${pkg}/Makefile" ] || { echo "honk feed 中缺少 ${pkg}"; ls feeds/honk || true; exit 1; }
           rm -rf "package/feeds/"*"/${pkg}"
         done
-        ./scripts/feeds install -p nikki -f nikki luci-app-nikki mihomo-meta
-        for pkg in nikki luci-app-nikki mihomo-meta; do
-          target=$(readlink -f "package/feeds/nikki/${pkg}")
+        ./scripts/feeds install -p honk -f honk luci-app-honk
+        for pkg in honk luci-app-honk; do
+          target=$(readlink -f "package/feeds/honk/${pkg}")
           echo "${pkg} -> ${target}"
-          case "$target" in */feeds/nikki/${pkg}) ;; *) echo "${pkg} 来源不对"; exit 1;; esac
-          grep -m1 PKG_VERSION "feeds/nikki/${pkg}/Makefile" || true
+          case "$target" in */feeds/honk/${pkg}) ;; *) echo "${pkg} 来源不对"; exit 1;; esac
+          grep -m1 PKG_VERSION "feeds/honk/${pkg}/Makefile" || true
         done
         make defconfig
-
     - name: 检查 BPF 工具链为主机 clang
       working-directory: ./openwrt
       run: |
         grep -q '^CONFIG_USE_LLVM_HOST=y' .config || { echo "未启用主机 LLVM"; grep BPF_TOOLCHAIN .config; exit 1; }
         clang --version | head -1
-
-    - name: 检查 nikki 已选中、honk/daed 已剔除、其他代理插件已剔除
+    - name: 检查 honk 已选中、nikki/daed 已剔除
       working-directory: ./openwrt
       run: |
-        for p in nikki luci-app-nikki luci-i18n-nikki-zh-cn mihomo-meta yq; do
+        for p in honk luci-app-honk; do
           grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "缺少 $p"; exit 1; }
         done
-        BAD=$(grep -E '^CONFIG_PACKAGE_(honk|luci-app-honk|dae|daed|luci-app-daede|doona|luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
+        BAD=$(grep -E '^CONFIG_PACKAGE_(nikki|luci-app-nikki|mihomo-meta|dae|daed|luci-app-daede|doona|luci-app-(passwall|passwall2|ssr-plus|openclash|clashoo|homeproxy|momo|fchomo|v2raya|bypass|vssr)|xray-core|v2ray-core|sing-box|shadowsocks-rust|shadowsocksr-libev|trojan|hysteria|naiveproxy)=y' .config || true)
         if [ -n "$BAD" ]; then echo "仍有代理插件被选中："; echo "$BAD"; exit 1; fi
-        NAS=$(grep -E '^CONFIG_PACKAGE_(luci-app-(samba4|ksmbd|diskman|mini-diskmanager|partexp|hd-idle|aria2|transmission|qbittorrent|alist|openlist|ddnsto|linkease|quickstart|istorex|nfs|vsftpd|unishare|minidlna|dockerman|filebrowser)|samba4-server|ksmbd-server|kmod-fs-ksmbd|nfs-kernel-server|kmod-fuse)=y' .config || true)
-        if [ -n "$NAS" ]; then echo "仍有 NAS/存储插件被选中："; echo "$NAS"; exit 1; fi
         echo "检查通过"
-
     - name: 首次启动仅生成无线配置（不强制开启）
       working-directory: ./openwrt
       run: |
-        # 首次启动只确保无线配置已生成，不修改任何 disabled 状态：
-        # 刷机保留配置时，无线开关、SSID、密码与刷机前保持一致；
-        # 不再像旧脚本那样把所有无线强制置 disabled=0。
-        # 必须在 DIY2 之后执行，避免被旧脚本覆盖。
         mkdir -p files/etc/uci-defaults
         cat > files/etc/uci-defaults/zz-generate-wifi-config <<'EOF'
         #!/bin/sh
         . /lib/functions.sh
-
         count_radio() { radios=$((radios + 1)); }
         count_iface() { ifaces=$((ifaces + 1)); }
-
-        # 驱动可能尚未就绪；文件非空也不代表已生成无线设备配置。
-        # wifi config 只补充未配置的设备，保留已有 SSID、密码与开关状态。
         attempt=0
         while [ "$attempt" -lt 15 ]; do
             if /sbin/wifi config; then
@@ -175,46 +138,24 @@ jobs:
             attempt=$((attempt + 1))
             [ "$attempt" -ge 15 ] || sleep 2
         done
-
         logger -t wifi-defaults "Wireless configuration not ready; retry on next boot"
-        # 非零退出保留本脚本，下次启动继续尝试。
         exit 1
         EOF
         chmod 0755 files/etc/uci-defaults/zz-generate-wifi-config
-
     - name: 仅输出完整配置
       if: env.BUILD_CONFIG_ONLY == 'true'
       working-directory: ./openwrt
       run: |
-        echo "========================================"
-        echo "仅输出完整配置模式"
-        echo "========================================"
-        echo "当前配置: ${{ matrix.config }}"
-        echo
-
-        echo "========== 完整 .config =========="
         cat .config
-        echo "========== 完整 .config 结束 =========="
-
         mkdir -p config-output
-
-        cp .config \
-          "config-output/${{ matrix.config }}_${{ env.date1 }}_full.config"
-
-        echo
-        echo "========================================"
-        echo "配置文件已生成"
-        echo "========================================"
-
+        cp .config "config-output/${{ matrix.config }}_${{ env.date1 }}_full.config"
         ls -lh config-output/
-
     - name: 上传完整配置
       if: env.BUILD_CONFIG_ONLY == 'true'
       uses: actions/upload-artifact@main
       with:
         name: config_${{ env.OPENWRT_NAME }}_${{ matrix.config }}_${{ env.date1 }}
         path: openwrt/config-output/*.config
-
     - name: 下载安装包
       if: env.BUILD_CONFIG_ONLY != 'true'
       working-directory: ./openwrt
@@ -222,7 +163,6 @@ jobs:
         make download -j$(nproc)
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
-
     - name: 编译固件
       id: compile
       if: env.BUILD_CONFIG_ONLY != 'true'
@@ -230,7 +170,6 @@ jobs:
       run: |
         echo -e "$(nproc) thread compile"
         make -j$(nproc) || make -j1 || make -j1 V=s
-
     - name: 获取固件设备名字
       if: env.BUILD_CONFIG_ONLY != 'true'
       working-directory: ./openwrt
@@ -239,63 +178,42 @@ jobs:
         if [ -n "$DEVICE_NAME" ]; then
           echo "DEVICE_NAME=$DEVICE_NAME" >> "$GITHUB_ENV"
         fi
-
     - name: 上传bin目录文件
       if: steps.compile.outcome == 'success' && env.UPLOAD_BIN == 'true'
       uses: actions/upload-artifact@main
       with:
         name: bin_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_${{ env.date1 }}
         path: openwrt/bin
-
     - name: 整理文件到firmware目录
       id: organize
       if: steps.compile.outcome == 'success'
       run: |
         mkdir firmware
         cp -v ./openwrt/.config ./firmware/${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}.config
-
-        find openwrt/bin/targets/*/*/ -maxdepth 1 -type f \
-        \( -name "config.buildinfo" -o \
-           -name "*.bin" -o \
-           -name "*.img" -o \
-           -name "*.itb" -o \
-           -name "*.ubi" -o \
-           -name "*.trx" -o \
-           -name "*.tar" \
-        \) \
-        -exec cp -v {} ./firmware/ \;
-
+        find openwrt/bin/targets/*/*/ -maxdepth 1 -type f \( -name "config.buildinfo" -o -name "*.bin" -o -name "*.img" -o -name "*.itb" -o -name "*.ubi" -o -name "*.trx" -o -name "*.tar" \) -exec cp -v {} ./firmware/ \;
         cd firmware
-
         if [ -f config.buildinfo ]; then
-          mv config.buildinfo \
-          "${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_config.buildinfo"
+          mv config.buildinfo "${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_config.buildinfo"
         fi
-
         for file in *.bin *.img *.itb *.ubi *.trx *.tar; do
           [ -f "$file" ] || continue
-          mv "$file" \
-          "${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_$file"
+          mv "$file" "${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_$file"
         done
-
         echo "FIRMWARE=$PWD" >> $GITHUB_ENV
-
     - name: 上传firmware目录文件
       if: steps.organize.outcome == 'success' && env.UPLOAD_FIRMWARE == 'true'
       uses: actions/upload-artifact@main
       with:
         name: firmware_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_${{ env.date1 }}
         path: ${{ env.FIRMWARE }}
-
     - name: 生成release描述
       id: release
       if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true'
       run: |
         touch release.txt
-        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 nikki（mihomo，默认核心自启），已剔除 honk/daed/PassWall/SSR+/OpenClash/Clashoo 等其他代理插件及 NAS/磁盘管理组件" >> release.txt
+        echo "Xiaomi AX3600 · LibWrt 25.12-nss · 集成 honk（单核心，默认自启），已剔除 nikki/dae/daed 等其他代理插件" >> release.txt
         echo "当前配置: ${{ matrix.config }}" >> release.txt
         echo "📥 固件下载" >> release.txt
-
     - name: 发布至release
       if: steps.release.outcome == 'success'
       uses: softprops/action-gh-release@master
@@ -304,7 +222,6 @@ jobs:
         name: ${{ env.date3 }}-${{ matrix.config }}
         tag_name: ${{ env.date2 }}-${{ matrix.config }}
         body_path: release.txt
-
     - name: 查看磁盘使用情况
       if: (!cancelled())
       run: df -hT
