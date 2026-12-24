@@ -883,28 +883,33 @@ echo "dl/go-mod-cache 已清理（编译时按 go.mod 重新下载）"
 
 
 ###############################################################################
-# 14.5 默认代理核心：Nikki（自启）
-# honk/daed 已移除，nikki（mihomo）为唯一默认核心，首次启动确保自启。
+# 14.5 默认代理核心：Honk（自启，单核心）
+# nikki/dae/daed 已移除，honk 为唯一默认核心，首次启动确保自启；
+# /etc/honk/state/ 加入 sysupgrade 保留（面板密码存状态库，升级不丢）。
 ###############################################################################
 
 echo
 echo "========================================"
-echo "写入 uci-defaults：nikki 默认自启"
+echo "写入 uci-defaults：honk 默认自启 + 状态库保留"
 echo "========================================"
 
 mkdir -p package/base-files/files/etc/uci-defaults
+mkdir -p files/lib/upgrade/keep.d files/etc
 
-cat > package/base-files/files/etc/uci-defaults/99-nikki-autostart <<'EOF'
+cat > package/base-files/files/etc/uci-defaults/99-honk-autostart <<'EOF'
 #!/bin/sh
 
-/etc/init.d/nikki enable 2>/dev/null
+/etc/init.d/honk enable 2>/dev/null
 
 exit 0
 EOF
 
-chmod +x package/base-files/files/etc/uci-defaults/99-nikki-autostart
+chmod +x package/base-files/files/etc/uci-defaults/99-honk-autostart
 
-echo "已生成 99-nikki-autostart"
+echo '/etc/honk/state/' > files/lib/upgrade/keep.d/honk
+echo '/etc/honk/state/' >> files/etc/sysupgrade.conf
+
+echo "已生成 99-honk-autostart 与 honk 状态库保留覆盖层"
 
 ###############################################################################
 # 15. DIY2 完成

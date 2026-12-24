@@ -2,7 +2,7 @@
 # ImmortalWrt 配置文件
 # 平台：Qualcomm NSS
 # 内核：Linux 6.x
-# 设备：Xiaomi AX3600（无 USB，nikki/mihomo 默认核心，已剔除 honk/daed 及其他代理插件和 NAS 组件）
+# 设备：Xiaomi AX3600（无 USB，honk 默认核心，已剔除 nikki/dae/daed 及其他代理插件和 NAS 组件）
 #
 
 # ==================== 目标平台 ====================
@@ -878,7 +878,7 @@ CONFIG_PACKAGE_luci-app-upnp=y
 # CONFIG_PACKAGE_luci-app-nextdns is not set
 # CONFIG_PACKAGE_luci-app-nfs is not set
 # CONFIG_PACKAGE_luci-app-ngrokc is not set
-CONFIG_PACKAGE_luci-app-nikki=y
+CONFIG_PACKAGE_luci-app-honk=y
 # CONFIG_PACKAGE_luci-app-njitclient is not set
 # CONFIG_PACKAGE_luci-app-nlbwmon is not set
 # CONFIG_PACKAGE_luci-app-nps is not set
@@ -1180,12 +1180,7 @@ CONFIG_PACKAGE_ubi-utils=y
 
 # CONFIG_TARGET_ROOTFS_INITRAMFS is not set
 
-# ==================== Nikki（mihomo 透明代理，附带齐全） ====================
-# 官方 feed nikkinikki-org/OpenWrt-nikki；依赖 ca-bundle/curl/firewall4/
-# ip-full/kmod-inet-diag/kmod-nft-socket/kmod-nft-tproxy/kmod-tun/kmod-dummy
-# 上文已 =y，此处补齐本体、核心、中文包与 yq。mihomo-meta 为稳定核心
-# （PROVIDES mihomo），不与 mihomo-alpha 同选。
-CONFIG_PACKAGE_nikki=y
-CONFIG_PACKAGE_mihomo-meta=y
-CONFIG_PACKAGE_luci-i18n-nikki-zh-cn=y
-CONFIG_PACKAGE_yq=y
+# ==================== Honk（单核心，默认自启） ====================
+# 源 kenzok8/openwrt-honk；内核 BTF 已在上方开启，依赖 kmod 由 DEPENDS 自动带入。
+# 已剔除 nikki/mihomo-meta/dae/daed/luci-app-daede。
+CONFIG_PACKAGE_honk=y
